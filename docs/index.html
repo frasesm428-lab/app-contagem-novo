@@ -1,0 +1,229 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#123a38"><title>Contagem manual por setor</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#173733;background:#edf4f1;accent-color:#176852}*{box-sizing:border-box}body{margin:0}header{background:#123a38;color:#effff7;padding:18px 16px 12px}h1{font-size:1.5rem;margin:0}p{margin:.42rem 0}header p{font-size:.9rem;color:#c1ded2}nav{display:flex;gap:6px;margin-top:14px}button,input,select{font:inherit;min-height:44px;border:1px solid #a9bdb5;border-radius:9px;padding:7px 10px;color:#173733;background:#fff}button{cursor:pointer;font-weight:650}nav button{flex:1;min-width:0;font-size:.9rem}nav button[aria-selected=true],.chip[aria-pressed=true],.pill{background:#176852;color:white;border-color:#176852}main{max-width:720px;margin:auto;padding:12px 12px 30px}.controls{background:#edf4f1;padding-bottom:6px}.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{min-height:42px;font-size:.86rem}.filter{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:9px 0}input,select{min-width:0;width:100%}input[type=checkbox]{width:20px;min-height:20px;margin-right:6px;vertical-align:middle}label{display:block}.muted{color:#49635a;font-size:.88rem}.title{font-size:1.05rem;font-weight:750}.item{padding:11px 12px;margin:7px 0;background:#fff;border:1px solid #d2e2db;border-radius:12px}.item .chips,.item .pill{margin-top:8px}.pill.done{background:#e1f5e9;color:#164b3e}.sum{font-weight:800}.warn{color:#834511;font-size:.9rem}#status{min-height:1em;color:#305f50}#supplier-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0}#export{margin:8px 0}.tools{display:flex;flex-wrap:wrap;gap:6px}.tools label{padding:6px 0}dialog{width:min(100% - 20px,530px);max-height:90dvh;border:1px solid #98b8aa;border-radius:14px;padding:15px;color:#173733}dialog::backdrop{background:#102b27a0}dialog h2{margin:0}.editrow{display:grid;grid-template-columns:1.3fr .65fr .8fr auto;gap:5px;margin:8px 0}.tiny{padding:5px;font-size:.75rem}.buttons{display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}.primary{background:#176852;color:white}.foot{margin-top:18px}[hidden]{display:none!important}@media(max-width:355px){.filter{grid-template-columns:1fr}.editrow{grid-template-columns:1fr .55fr .62fr auto}nav button{padding:5px}}
+.quick{display:grid;grid-template-columns:44px minmax(55px,88px) 44px 44px minmax(70px,106px);gap:5px;align-items:center;margin-top:8px}.quick button,.quick input{min-height:46px;text-align:center}.quick button{font-size:1.28rem;padding:4px}.quick button.half{font-size:.97rem;padding:2px}.quick input{padding:5px}@media(max-width:325px){.quick{grid-template-columns:38px minmax(48px,1fr) 38px 38px minmax(62px,88px);gap:4px}.quick button{padding:2px}}.quick select{font-size:.9rem}.quick-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.quick-actions button{min-height:40px;font-size:.85rem}.locrow{display:grid;grid-template-columns:minmax(115px,1fr) auto;gap:6px;margin:10px 0 0}.locwrap{border-bottom:1px solid #d2e2db;padding-bottom:9px}.locwrap .quick{margin-top:4px}.muted.quick-point{margin-top:6px}#autosave{color:#176852}</style>
+<header><h1>Contagem manual</h1><p>Escolha um setor e registre o que encontrou. Sem conexão com o WMS.</p><nav id="app-nav" aria-label="Etapas" inert><button data-view="contar">Contar</button><button data-view="organizar">Organizar</button><button data-view="resumo">Resumo</button><button data-view="pedidos">Pedidos</button></nav></header>
+<main><section class="order-head" aria-label="Semana da contagem">
+  <label>Semana (segunda a domingo)<select id="week" disabled aria-label="Escolher semana"></select></label>
+  <div class="tools"><button id="week-add" disabled>Outra semana</button><button id="week-online" hidden>Carregar da nuvem</button><button class="primary" id="week-send" hidden>Disponibilizar semana</button></div>
+  <div id="week-choice" hidden><label>Escolha uma data da semana<input id="week-date" type="date"></label><button id="week-date-open">Abrir semana</button></div>
+  <div id="legacy-recovery" hidden><p>Há uma contagem antiga neste aparelho, sem data. Escolha a semana à qual ela pertence. O original fica guardado.</p><label>Data da contagem antiga<input id="legacy-date" type="date"></label><div class="tools"><button id="legacy-copy">Recuperar nesta semana</button><button id="legacy-export">Baixar backup antigo</button></div></div>
+  <p class="muted" id="week-status" role="status"></p>
+</section><div class="controls" id="app-controls" inert><div id="sectors" class="chips"></div><div class="filter"><input id="search" aria-label="Buscar produto" type="search"><select id="group" aria-label="Lista de origem"><option value="todos">Todas as listas</option></select></div><label id="pending-control"><input id="pending" type="checkbox">Só pendentes</label><div id="suppliers" hidden><details><summary>Fornecedores por foto</summary><div id="supplier-list"></div></details></div>
+<div id="export" hidden><div class="tools"><button id="csv">CSV por setor</button><button id="total-csv">CSV dos totais</button><button id="handoff-export">Passar contagem para o PC</button><button id="backup">Baixar backup</button><label>Restaurar backup <input type="file" id="restore" accept=".json,application/json"></label></div><p class="muted">Guarde um backup antes de mudar de navegador ou aparelho.</p></div>
+<p id="stats" class="muted"></p><p id="autosave" class="muted" role="status">Salvamento automático neste navegador</p><p id="status" role="status"></p></div><div id="list"></div><section id="order-panel" hidden><div class="order-head"><label>Receber contagem do celular<input type="file" id="handoff-import" accept=".json,application/json"></label><p class="muted">Escolha o arquivo de contagem enviado pelo conferente. Seus rascunhos de pedidos serão mantidos.</p></div><div id="order-area"></div></section><p class="foot muted">Zero só se conferiu. Em branco é pendente. Unidades diferentes ficam separadas.</p></main>
+<dialog id="sheet"><h2 id="edit-title"></h2><p id="edit-sector"></p><div id="editrows"></div><p id="editerror" class="warn" role="alert"></p><div class="buttons"><button id="addrow">Mais um ponto</button><button id="cancel" hidden>Fechar</button><button class="primary" id="save">Fechar</button></div></dialog>
+<dialog id="quote"><div id="quote-body"></div><p id="quote-status" role="status"></p><div class="buttons quote-tools"><button id="copyquote">Copiar mensagem</button><button id="sharequote">Compartilhar</button><button id="closequote">Voltar</button></div></dialog>
+<style>
+.order-head{background:#fff;border:1px solid #d2e2db;border-radius:12px;padding:12px;margin:8px 0}.order-head label{font-size:.9rem;font-weight:700}.order-head select{margin:.3rem 0}.order-input{display:grid;grid-template-columns:minmax(85px,1fr) minmax(90px,1fr);gap:8px;margin-top:7px}.order-input label{font-size:.82rem;font-weight:700}.order-input input,.order-input select{margin-top:3px}.order-ready{position:sticky;bottom:0;background:#edf4f1;padding:8px 0;display:flex;gap:6px;flex-wrap:wrap}.quote-line{display:grid;grid-template-columns:1.35fr 1fr .9fr;gap:8px;padding:8px 0;border-bottom:1px solid #d2e2db;font-size:.9rem}.quote-line strong{overflow-wrap:anywhere}.quote-heading{position:sticky;top:0;background:white}.quote-paper h2{font-size:1.3rem;margin:.4rem 0}.quote-tools{position:sticky;bottom:0;background:white;padding-top:5px}#quote{width:min(100% - 14px,600px)}
+</style><script src="./bootstrap.js"></script><script>configAcesso().then(access=>{
+const groups=access.catalog.groups;
+const areas={congelada:"Câmara congelada",fria:"Câmara fria",fechado:"Estoque fechado",cima:"Operacional de cima"};
+const units=["un","kg","caixas","pacotes","dúzias","peças","bandejas","fardos","L","potes"];
+const unitLabels={un:"Unidade",caixas:"Caixa",pacotes:"Pacote","dúzias":"Dúzia",kg:"kg",L:"L"};
+const items=groups.flatMap(g=>g.items), byId=Object.fromEntries(items.map(x=>[x.id,x]));
+const blank=()=>({alloc:{},sup:Object.fromEntries(groups.map((g,i)=>[i,g.defaultSupplier||""])),counts:{},orders:{},quotes:{}});
+function validQty(value){if(typeof value!=="string"||!/^\d{1,9}([,.]\d{1,3})?$/.test(value.trim()))return null;return Number(value.trim().replace(",","."))}
+function sums(entries){const out={};for(const v of entries){const q=validQty(v.q);if(q!==null&&units.includes(v.u))out[v.u]=(out[v.u]||0)+Math.round(q*1000)}return out}
+function fmt(n){return (n/1000).toLocaleString("pt-BR",{maximumFractionDigits:3})}
+function clean(data){if(!data||typeof data!=="object"||!data.alloc||!data.sup||!data.counts)throw Error("Arquivo de backup inválido.");const r=blank();for(let i=0;i<groups.length;i++)if(typeof data.sup[i]==="string")r.sup[i]=data.sup[i].slice(0,90);for(const x of items){if(Array.isArray(data.alloc[x.id]))r.alloc[x.id]=[...new Set(data.alloc[x.id].filter(a=>Object.hasOwn(areas,a)))];const c=data.counts[x.id];if(c&&typeof c==="object"){r.counts[x.id]={};for(const a of Object.keys(areas)){if(Array.isArray(c[a]))r.counts[x.id][a]=c[a].slice(0,40).filter(z=>z&&typeof z.p==="string"&&validQty(z.q)!==null&&units.includes(z.u)).map(z=>({p:z.p.slice(0,50),q:z.q,u:z.u}));if(r.counts[x.id][a]?.length&&!((r.alloc[x.id]??x.areas).includes(a)))r.alloc[x.id]=[...(r.alloc[x.id]??x.areas),a];}}}for(const [k,bag] of Object.entries(data.orders||{})){if(!/^[0-7]:(?:[0-3]|unico)$/.test(k)||!bag||typeof bag!=="object")continue;r.orders[k]={};for(const [id,v] of Object.entries(bag)){if(!byId[id]||!v||byId[id].g!==Number(k[0])||!units.includes(v.u)||typeof v.q!=="string"||(v.q!==""&&validQty(v.q)===null))continue;r.orders[k][id]={q:v.q,u:v.u};}}
+ for(const [k,v] of Object.entries(data.quotes||{})){if(!/^[0-7]:(?:[0-3]|unico)$/.test(k)||!v||typeof v.name!=="string"||typeof v.date!=="string"||!Array.isArray(v.rows))continue;r.quotes[k]={name:v.name.slice(0,100),date:v.date.slice(0,50),countOnly:!!v.countOnly,rows:v.rows.slice(0,200).filter(y=>y&&typeof y.n==="string"&&typeof y.stock==="string"&&typeof y.buy==="string").map(y=>({n:y.n.slice(0,120),stock:y.stock.slice(0,140),buy:y.buy.slice(0,40)}))};}return r}
+const key="contagem-manual-setores-v1";
+function monday(s){const d=new Date(s+"T12:00:00Z");if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==s)return null;d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10);}
+function saoPauloDay(){const pf=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const f=Object.fromEntries(pf.map(p=>[p.type,p.value]));return f.year+"-"+f.month+"-"+f.day;}
+const todayWeek=monday(saoPauloDay());let week=todayWeek,st=blank(),fail=false, serverRole=null, cloudWeeks=[], localMeta={}, profileEpoch=0, orderAccount=null;
+const storageKey=w=>key+"-semana-"+w;
+const marker=key+"-legado";
+function loadWeek(w,carrySup){try{const raw=localStorage.getItem(storageKey(w));if(raw)return clean(JSON.parse(raw));}catch{fail=true}const n=blank();if(carrySup)n.sup={...n.sup,...carrySup};return n;}
+function legacyRaw(){try{return !localStorage.getItem(marker)&&localStorage.getItem(key);}catch{return null}}
+function recoverLegacy(w){const raw=legacyRaw();if(!raw||monday(w)!==w)throw Error("Escolha uma data válida da contagem antiga.");
+ if(cloudWeeks.some(x=>x.week===w))throw Error("Essa semana já tem uma contagem online. Nenhum dado foi substituído.");
+ const current=localStorage.getItem(storageKey(w));if(current&&JSON.stringify(clean(JSON.parse(current)))!==JSON.stringify(blank()))throw Error("Essa semana já tem um rascunho. Nenhum dado foi substituído.");
+ localStorage.setItem(storageKey(w),JSON.stringify(clean(JSON.parse(raw))));localStorage.setItem(marker,w);
+}
+try{localMeta=JSON.parse(localStorage.getItem(key+"-nuvem")||"{}")||{};const previous=localStorage.getItem(key+"-semana-ativa");if(previous&&monday(previous)===previous)week=previous;}catch{fail=true}
+function save(){if(serverRole==="buyer")return true;try{localStorage.setItem(storageKey(week),JSON.stringify(st));localStorage.setItem(key+"-semana-ativa",week);return true}catch{fail=true;status.textContent="O navegador não conseguiu salvar neste aparelho. Baixe o backup antes de fechar.";return false}}
+const areaOf=x=>st.alloc[x.id]??x.areas;
+const entries=(x,a)=>st.counts[x.id]?.[a]||[];
+const allEntries=x=>areaOf(x).flatMap(a=>entries(x,a));
+const normalize=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const dup=Object.create(null);for(const x of items){const n=normalize(x.name);dup[n]=(dup[n]||0)+1}
+let view="contar",area="congelada",query="",group="todos",onlyPending=false,opened=null;let orderKey="0:0",shownQuote=null;
+const $=id=>document.getElementById(id);const status=$("status");const list=$("list");const sheet=$("sheet");
+const el=(tag,t,cl)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;if(cl)n.className=cl;return n};
+const button=(text,fn,cl="")=>{const b=el("button",text,cl);b.type="button";b.addEventListener("click",fn);return b};
+function setArea(x,a){const old=areaOf(x);if(old.includes(a)&&entries(x,a).length){status.textContent="Esse setor tem contagem. Apague os registros antes de tirar o setor.";return}st.alloc[x.id]=old.includes(a)?old.filter(y=>y!==a):[...old,a];save();render()}
+function info(tx){status.textContent=fail?"Armazenamento indisponível. Exporte o backup antes de fechar.":tx}
+function render(){for(const b of document.querySelectorAll("[data-view]"))b.setAttribute("aria-selected",b.dataset.view===view);$("sectors").hidden=view!=="contar";for(const b of document.querySelectorAll("[data-area]"))b.setAttribute("aria-pressed",b.dataset.area===area);$("suppliers").hidden=view!=="organizar";$("pending-control").hidden=view==="organizar";$("export").hidden=view!=="resumo";$("search").placeholder=view==="organizar"?"Buscar para escolher setores":"Buscar produto ou código";$("group").hidden=view==="pedidos";$("order-panel").hidden=view!=="pedidos";list.hidden=view==="pedidos";if(view==="pedidos"){$("pending-control").hidden=true;$("stats").textContent="Confira o estoque e informe as quantidades que quer cotar.";renderOrders();return;}
+ let source=items.filter(x=>(group==="todos"||x.g===Number(group))&&normalize(x.name+" "+x.id).includes(normalize(query)));
+ if(view==="contar")source=source.filter(x=>areaOf(x).includes(area)&&(!onlyPending||!entries(x,area).length));
+ if(view==="resumo")source=source.filter(x=>!onlyPending||!areaOf(x).length||areaOf(x).some(a=>!entries(x,a).length));
+ const assigned=items.filter(x=>areaOf(x).includes(area)), done=assigned.filter(x=>entries(x,area).length).length, unassigned=items.filter(x=>!areaOf(x).length).length;
+ $("stats").textContent=view==="contar"?done+" de "+assigned.length+" produtos preenchidos neste setor":view==="organizar"?unassigned+" sem setor • toque nos botões para marcar um ou mais":source.length+" linhas • totais por produto e unidade";
+ const f=document.createDocumentFragment();for(const x of source){const ar=el("article",undefined,"item"), title=el("div",x.name,"title"), sub=el("div",x.id+" • "+(st.sup[x.g]||groups[x.g].title),"muted");ar.append(title,sub);
+ if(x.note)ar.append(el("p",x.note,"muted"));
+ if(view==="organizar"){const wrap=el("div",undefined,"chips");for(const a of Object.keys(areas)){const b=button(areas[a],()=>setArea(x,a),"chip");b.setAttribute("aria-pressed",areaOf(x).includes(a));wrap.append(b)}ar.append(wrap)}
+ if(view==="contar")inlineCount(ar,x,area)
+ if(view==="resumo"){const a=areaOf(x), total=sums(allEntries(x));ar.append(el("p",Object.entries(total).map(([u,n])=>fmt(n)+" "+u).join(" + ")||"Sem contagem","sum"));if(a.length)ar.append(el("p",a.map(s=>areas[s]+": "+(entries(x,s).length?Object.entries(sums(entries(x,s))).map(([u,n])=>fmt(n)+" "+u).join(" + "):"pendente")).join(" · "),"muted"));else ar.append(el("p","Sem setor","muted"));if(a.some(s=>!entries(x,s).length)&&Object.keys(total).length)ar.append(el("p","Total parcial","warn"));if(dup[normalize(x.name)]>1)ar.append(el("p","Também aparece em outra lista. Confira se não é o mesmo item físico.","warn"))}
+ f.append(ar)}list.replaceChildren(f);if(!source.length)list.append(el("p","Nenhum item nesta seleção. Na aba Organizar você pode mudar os setores.","muted"))}
+function readSignedStep(raw,u,direction,amount){
+ const q=validQty(raw);if(q===null&&direction<0)return null;
+ const step=amount===undefined?(u==="kg"||u==="L"?100:1000):amount;
+ return String(Math.min(999999999999,Math.max(0,Math.round((q??0)*1000)+direction*step))/1000).replace(".",",")}
+function saveCount(x,a,rows){
+ (st.counts[x.id]??={})[a]=rows;
+ const persisted=save();
+ $("autosave").textContent=persisted?"Salvo neste navegador":"Não foi possível salvar. Baixe um backup antes de fechar.";
+ if(view==="contar"){const assigned=items.filter(y=>areaOf(y).includes(area));const done=assigned.filter(y=>entries(y,area).length).length;$("stats").textContent=done+" de "+assigned.length+" produtos preenchidos neste setor";}
+ return persisted;
+}
+function countControls(name,data,commit){
+ const box=el("div",undefined,"quick"), q=el("input"),u=el("select");
+ q.type="text";q.inputMode="decimal";q.maxLength=13;q.placeholder="Pendente";q.value=data.q||"";q.setAttribute("aria-label","Quantidade de "+name);
+ u.setAttribute("aria-label","Unidade de "+name);
+ for(const unit of units){const o=el("option",unitLabels[unit]||unit);o.value=unit;u.append(o)}u.value=data.u||"un";
+ const de=button("−",()=>step(-1)),inc=button("+",()=>step(1)),half=button("+½",()=>step(1,500),"half");half.setAttribute("aria-label","Somar meio a "+name);de.setAttribute("aria-label","Diminuir "+name);inc.setAttribute("aria-label","Aumentar "+name);
+ function step(dir,amount){const val=readSignedStep(q.value,u.value,dir,amount);if(val===null)return;q.value=val;apply()}
+ function apply(){const val=q.value.trim();q.setCustomValidity(val&&validQty(val)===null?"Digite uma quantidade válida.":"");if(validQty(val)!==null)commit(val,u.value)}
+ q.addEventListener("input",apply);u.addEventListener("change",apply);
+ box.append(de,q,inc,half,u);return {box,q,u};
+}
+function inlineCount(ar,x,a){
+ const prev=entries(x,a);
+ if(prev.length>1){ar.append(el("p",Object.entries(sums(prev)).map(([u,n])=>fmt(n)+" "+u).join(" + "),"sum"),button("Editar pontos",()=>editor(x,a),"chip"));return}
+ let initial=prev[0]||{p:"",q:"",u:"un"};
+ const count=countControls(x.name,initial,(q,u)=>{initial={...initial,q,u};saveCount(x,a,[initial]);});
+ count.q.addEventListener("blur",()=>{if(validQty(count.q.value)===null)count.q.value=entries(x,a)[0]?.q||""});
+ ar.append(count.box);
+ const actions=el("div",undefined,"quick-actions");actions.append(button("Pontos / limpar",()=>editor(x,a),"chip"));if(initial.p)actions.append(el("span",initial.p,"muted"));ar.append(actions);
+}
+function editor(x,a){
+ opened={x,a};$("edit-title").textContent=x.name;$("edit-sector").textContent=areas[a]+" · salvamento automático";
+ const wrap=$("editrows");wrap.replaceChildren();$("editerror").textContent="";
+ const nodes=[];let last=entries(x,a).map(y=>({...y}));
+ const add=(obj={p:"",q:"",u:"un"})=>{
+  const group=el("div",undefined,"locwrap"),row=el("div",undefined,"locrow"),p=el("input");
+  p.value=obj.p;p.maxLength=50;p.placeholder="Ponto (ex.: freezer)";p.setAttribute("aria-label","Ponto");
+  const ctr=countControls(x.name+" no ponto "+(nodes.length+1),obj,()=>persist());
+  const n={group,p,...ctr,previous:obj.q};nodes.push(n);
+  const rm=button("Tirar ponto",()=>{if(validQty(n.q.value)!==null&&!confirm("Tirar este ponto da contagem?"))return;const j=nodes.indexOf(n);if(j!==-1)nodes.splice(j,1);group.remove();persist(true);},"tiny");
+  p.oninput=()=>persist();ctr.q.addEventListener("blur",()=>{if(validQty(ctr.q.value)===null&&n.previous)ctr.q.value=n.previous});
+  row.append(p,rm);group.append(row,ctr.box);wrap.append(group);
+ };
+ function persist(allowClear=false){
+  const all=[],keys=new Set();
+  for(const n of nodes){
+   let q=n.q.value.trim();if(validQty(q)===null&&n.previous)q=n.previous;
+   if(validQty(q)===null){if(n.q.value.trim()){$("editerror").textContent="Quantidade inválida. Mantivemos a última que foi salva.";return false}continue}
+   const p=n.p.value.trim(),u=n.u.value,k=normalize(p)+"|"+u;
+   if(keys.has(k)){$("editerror").textContent="Dê nomes diferentes aos pontos com a mesma unidade.";return false}
+   keys.add(k);all.push({p,q,u});
+  }
+  if(!all.length&&!allowClear&&last.length)return false;
+  if(saveCount(x,a,all)){$("editerror").textContent=all.length?"Alterações salvas.":"Contagem limpa; item pendente.";}
+  else {$("editerror").textContent="Falha ao salvar. Baixe um backup em Resumo.";}
+  for(const n of nodes)if(validQty(n.q.value)!==null)n.previous=n.q.value.trim();
+  last=all;return true;
+ }
+ if(last.length)last.forEach(add);else add();
+ $("addrow").onclick=()=>add({p:"",q:"",u:nodes[0]?.u.value||"un"});
+ if(typeof sheet.showModal==="function")sheet.showModal();else sheet.setAttribute("open","");
+}
+sheet.addEventListener("close",()=>{opened=null;render()});
+const sharedSuppliers=access.catalog.suppliers;
+function supplierOptions(){return groups.flatMap((g,i)=>i===0?sharedSuppliers.map((label,j)=>({key:"0:"+j,label,g:0})): [{key:i+":unico",label:st.sup[i]||g.title,g:i}])}
+function visualStock(x){const ar=areaOf(x),known=Object.entries(sums(allEntries(x)));if(!known.length)return "Pendente";const n=known.map(([u,q])=>fmt(q)+" "+u).join(" + ");return ar.some(a=>!entries(x,a).length)?n+" (parcial)":n}
+function stockOption(selected){const options=supplierOptions();return options.find(x=>x.key===selected)||options[0]}
+function makeQuote(k,countOnly=false){const op=stockOption(k),draft=st.orders[k]||{};const rows=groups[op.g].items.map(x=>{const z=draft[x.id];const q=z?validQty(z.q):null;return {n:x.name,stock:visualStock(x),buy:!countOnly&&q!==null&&q>0?fmt(Math.round(q*1000))+" "+z.u:""}});return {name:op.label,date:new Date().toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}),rows,countOnly}}
+function quoteText(q,includeStock=false){const ask=q.rows.filter(r=>r.buy);if(q.countOnly||!ask.length)return "Contagem — "+q.name+" ("+q.date+")\n"+q.rows.map(y=>"- "+y.n+": "+y.stock).join("\n");return "Olá, "+q.name+"! Gostaria de uma cotação para os itens abaixo:\n\n"+ask.map(y=>"- "+y.n+": "+y.buy+(includeStock?" | estoque: "+y.stock:"")).join("\n")+"\n\nPode me informar o preço e a disponibilidade? Obrigado!"}
+function fallbackCopy(value){const temp=el("textarea");temp.value=value;temp.setAttribute("readonly","");temp.style.position="fixed";temp.style.left="0";temp.style.opacity="0";$("quote").append(temp);temp.select();let ok=false;try{ok=document.execCommand("copy")}finally{temp.remove()}return ok}
+async function copyQuote(){const value=quoteText(shownQuote,$("include-stock")?.checked);try{if(!navigator.clipboard)throw Error();await navigator.clipboard.writeText(value);$("quote-status").textContent="Mensagem copiada. Você escolhe onde colar."}catch{if(fallbackCopy(value))$("quote-status").textContent="Mensagem copiada.";else{$("message-preview").hidden=false;$("message-preview").focus();$("message-preview").select();$("quote-status").textContent="Selecione e copie o texto abaixo."}}}
+function openQuote(q){shownQuote=q;const body=$("quote-body");body.className="quote-paper";body.replaceChildren(el("h2",q.name),el("p",(q.countOnly?"Ficha de contagem":"Ficha de cotação")+" · "+q.date,"muted"));const header=el("div",undefined,"quote-line quote-heading");for(const col of ["Produto","Estoque","Pedido"])header.append(el("strong",col));body.append(header);for(const row of q.rows.filter(r=>q.countOnly||r.buy)){const line=el("div",undefined,"quote-line");line.append(el("strong",row.n),el("span",row.stock),el("span",row.buy||"—"));body.append(line)}
+ const l=el("label",undefined,"muted");const i=el("input");i.type="checkbox";i.id="include-stock";l.append(i,document.createTextNode("Incluir estoque na mensagem de cotação"));if(!q.countOnly)body.append(l);
+ const t=el("textarea");t.id="message-preview";t.value=quoteText(q);t.hidden=true;t.rows=8;t.readOnly=true;t.style.width="100%";const show=button("Ver texto da mensagem",()=>{t.value=quoteText(q,i.checked);t.hidden=!t.hidden});i.onchange=()=>{t.value=quoteText(q,i.checked)};body.append(show,t);$("quote-status").textContent="";$("quote").showModal()}
+function renderOrders(){const host=$("order-area"),op=stockOption(orderKey);orderKey=op.key;const head=el("div",undefined,"order-head"),label=el("label","Fornecedor"),pick=el("select");pick.setAttribute("aria-label","Fornecedor do pedido");for(const p of supplierOptions()){const o=el("option",p.label);o.value=p.key;pick.append(o)}pick.value=orderKey;pick.onchange=()=>{orderKey=pick.value;renderOrders()};label.append(pick);head.append(label,el("p",op.g===0?"Os quatro fornecedores usam a mesma contagem. A quantidade a cotar é separada para cada um.":"O estoque soma os setores deste produto; itens sem contagem ficam pendentes.","muted"));const saved=st.quotes[orderKey];if(saved)head.append(button("Abrir última ficha confirmada",()=>openQuote(saved),"chip"));host.replaceChildren(head);
+ const draft=(st.orders[orderKey]??={});for(const x of groups[op.g].items){if(query&&!normalize(x.name+" "+x.id).includes(normalize(query)))continue;const row=el("article",undefined,"item");row.append(el("div",x.name,"title"),el("p","Estoque: "+visualStock(x),"muted"));const fields=el("div",undefined,"order-input"),lq=el("label","Pedir"),lu=el("label","Unidade");const q=el("input"),u=el("select");q.inputMode="decimal";q.placeholder="Quantidade";q.maxLength=13;q.setAttribute("aria-label","Pedido "+x.name);for(const z of units){const o=el("option",unitLabels[z]||z);o.value=z;u.append(o)}u.value=draft[x.id]?.u||"un";q.value=draft[x.id]?.q||"";const remember=()=>{const raw=q.value.trim(),invalid=raw&&validQty(raw)===null;if(invalid){q.setCustomValidity("Digite uma quantidade válida.");return;}q.setCustomValidity("");draft[x.id]={q:raw,u:u.value};save();queueOrders()};q.oninput=remember;u.onchange=remember;lq.append(q);lu.append(u);fields.append(lq,lu);row.append(fields);host.append(row)}
+ const bottom=el("div",undefined,"order-ready");bottom.append(button("Ficha de contagem",()=>openQuote(makeQuote(orderKey,true))),button("Confirmar ficha de cotação",()=>{if(host.querySelector("input:invalid")||Object.values(draft).some(v=>v.q&&validQty(v.q)===null)){info("Corrija a quantidade inválida antes de confirmar.");return}const q=makeQuote(orderKey);if(!q.rows.some(y=>y.buy)){info("Informe quanto deseja comprar de pelo menos um produto.");return}st.quotes[orderKey]=q;save();queueOrders();openQuote(q);renderOrders()},"primary"));host.append(bottom)}
+function handoffData(){return {v:1,kind:"contagem-para-pedidos",alloc:st.alloc,sup:st.sup,counts:st.counts}}
+function applyHandoff(data){if(serverRole==="buyer")throw Error("Use a contagem disponibilizada pelo responsável.");if(data?.v!==1||data.kind!=="contagem-para-pedidos")throw Error("Selecione o arquivo gerado em Passar contagem para o PC.");const next=clean(data);st={...st,alloc:next.alloc,sup:next.sup,counts:next.counts};}
+$("handoff-export").onclick=()=>download("Contagem para pedidos.json",JSON.stringify(handoffData()),"application/json");
+$("handoff-import").onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;try{if(file.size>1000000)throw Error("Arquivo grande demais.");const data=JSON.parse(await file.text());if(data?.v!==1||data.kind!=="contagem-para-pedidos")throw Error("Selecione o arquivo gerado em Passar contagem para o PC.");clean(data);if(!confirm("Carregar a contagem desse arquivo? As contagens atuais serão substituídas, mas os rascunhos de pedidos ficam."))return;applyHandoff(data);save();for(let i=0;i<groups.length;i++)$("supplier-list").querySelectorAll("input")[i].value=st.sup[i]||"";render();info("Contagem recebida. Os rascunhos de pedido foram mantidos.")}catch(err){info(err.message)}};
+$("closequote").onclick=()=>$("quote").close();$("copyquote").onclick=copyQuote;$("sharequote").onclick=async()=>{const text=quoteText(shownQuote,$("include-stock")?.checked);if(!navigator.share){await copyQuote();return}try{await navigator.share({text})}catch(e){if(e.name!=="AbortError")await copyQuote()}};
+function csvCell(s){let v=String(s??"");if(/^[\s]*[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
+function download(name,data,type){const u=URL.createObjectURL(new Blob([data],{type}));const a=el("a",name);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),15000)}
+function csv(){const rows=[["ID","Produto","Fornecedor","Setor","Ponto","Unidade","Quantidade","Status"]];for(const x of items)for(const a of areaOf(x)){const e=entries(x,a);if(!e.length)rows.push([x.id,x.name,st.sup[x.g]||"",areas[a],"","","","Pendente"]);else for(const y of e)rows.push([x.id,x.name,st.sup[x.g]||"",areas[a],y.p,y.u,y.q.replace(".",","),"Contado"])}download("Contagem por setor.csv","\uFEFF"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n"),"text/csv;charset=utf-8")}
+function totalCsv(){const rows=[["ID","Produto","Fornecedor","Unidade","Quantidade","Status"]];for(const x of items){const a=areaOf(x),t=sums(allEntries(x)),state=!a.length?"Sem setor":a.some(s=>!entries(x,s).length)?"Parcial":"Completo";if(!Object.keys(t).length)rows.push([x.id,x.name,st.sup[x.g]||"","","",state==="Parcial"?"Pendente":state]);else for(const [u,n] of Object.entries(t))rows.push([x.id,x.name,st.sup[x.g]||"",u,String(n/1000).replace(".",","),state])}download("Totais da contagem.csv","\uFEFF"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n"),"text/csv;charset=utf-8")}
+for(const [i,g] of groups.entries()){const o=el("option",(i+1)+" · "+g.title);o.value=String(i);$("group").append(o);const label=el("label",String(i+1)+" · "+g.title);const input=el("input");input.value=st.sup[i]||"";input.placeholder="Fornecedor";input.maxLength=90;input.addEventListener("change",()=>{st.sup[i]=input.value.trim();save();render()});label.append(input);$("supplier-list").append(label)}
+for(const [id,label] of Object.entries(areas)){const b=button(label,()=>{area=id;render()},"chip");b.dataset.area=id;$("sectors").append(b)}
+for(const b of document.querySelectorAll("[data-view]"))b.onclick=()=>{view=b.dataset.view;if(view==="pedidos"){query="";$("search").value="";}onlyPending=false;$("pending").checked=false;render()};
+$("search").oninput=e=>{query=e.target.value;render()};$("group").onchange=e=>{group=e.target.value;render()};$("pending").onchange=e=>{onlyPending=e.target.checked;render()};
+$("save").onclick=()=>sheet.close();$("cancel").onclick=()=>sheet.close();$("csv").onclick=csv;$("total-csv").onclick=totalCsv;$("backup").onclick=()=>download("Backup contagem.json",JSON.stringify({v:1,...st}),"application/json");
+$("restore").onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;try{if(file.size>1000000)throw Error("Backup grande demais.");const b=JSON.parse(await file.text());if(b.v!==1)throw Error("Versão de backup inválida.");const restored=clean(b);if(!confirm("Substituir a contagem atual pelo backup selecionado?"))return;st=restored;save();for(let i=0;i<groups.length;i++)$("supplier-list").querySelectorAll("input")[i].value=st.sup[i]||"";render();info("Backup restaurado.")}catch(err){info(err.message)}};
+
+const weekMsg=s=>$("week-status").textContent=s;
+function weekLabel(w){const d=new Date(w+"T12:00:00Z"),end=new Date(+d+6*86400000),fmt=new Intl.DateTimeFormat("pt-BR",{timeZone:"UTC",day:"2-digit",month:"2-digit",year:"numeric"});return fmt.format(d)+" a "+fmt.format(end);}
+function knownLocal(){const list=new Set();try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)||"";if(k.startsWith(storageKey(""))){const w=k.slice(storageKey("").length);if(monday(w)===w)list.add(w);}}}catch{}return list;}
+function paintWeeks(){const items=new Set([week,todayWeek,...knownLocal(),...cloudWeeks.map(w=>w.week)]);$("week").replaceChildren();for(const w of [...items].sort().reverse()){const opt=el("option",weekLabel(w)+(cloudWeeks.some(a=>a.week===w)?" · online":""));opt.value=w;$("week").append(opt)}$("week").value=week;$("week-send").hidden=serverRole!=="owner";$("week-online").hidden=!serverRole||!cloudWeeks.some(x=>x.week===week);}
+async function online(path,opts={}){const rsp=await access.request(path.slice("/api".length),opts);let data;try{data=await rsp.json()}catch{throw Error("A conexão online ainda não está disponível.")}if(!rsp.ok)throw Error(data.error||"A sincronização não terminou.");return data;}
+function setMeta(w,revision){localMeta[w]=revision;try{localStorage.setItem(key+"-nuvem",JSON.stringify(localMeta));}catch{}}
+const pathFor=w=>"/api/semanas/"+encodeURIComponent(w);
+function updateSupplierFields(){for(let i=0;i<groups.length;i++)$("supplier-list").querySelectorAll("input")[i].value=st.sup[i]||"";}
+async function loadOnline(explicit=false){
+ const w=week, token=++profileEpoch;
+ if(!cloudWeeks.some(s=>s.week===w)){if(serverRole==="buyer"){st=blank();render();weekMsg("O responsável ainda não disponibilizou esta semana.");}return}
+ if(serverRole==="owner"&&explicit&&Object.keys(st.counts).length&&!confirm("Carregar a versão que está na nuvem por cima do rascunho deste aparelho? Exporte um backup antes se quiser guardar as duas."))return;
+ try{
+  const data=await online(pathFor(w));if(token!==profileEpoch||w!==week)return;
+  const pending=pendingOrders(w);const purchases=pending?JSON.parse(pending):data.purchases;
+  if(serverRole==="owner"&&!explicit&&knownLocal().has(w)){
+   if(purchases&&!Object.keys(st.orders).length&&!Object.keys(st.quotes).length){const p=clean({...st,...purchases});st.orders=p.orders;st.quotes=p.quotes;save();render();}
+   if(data.revision>(localMeta[w]||0))weekMsg("Há uma versão online. Toque em Carregar da nuvem para comparar com o rascunho deste aparelho.");
+   return;
+  }
+  const loaded=clean({...data.counts,...(purchases||{})});
+  if(!purchases&&serverRole==="owner"){loaded.orders=st.orders;loaded.quotes=st.quotes;}
+  st=loaded;if(serverRole==="owner")setMeta(w,data.revision);save();updateSupplierFields();render();weekMsg(pending?"Pedido salvo aqui, aguardando sincronização.":"Semana carregada da nuvem.");if(pending)scheduleOrders(w,0);
+ }catch(e){if(token===profileEpoch)weekMsg(e.message)}
+}
+async function chooseWeek(w){if(monday(w)!==w)return;save();const suppliers=st.sup;week=w;++profileEpoch;st=loadWeek(week,suppliers);if(serverRole==="buyer"){st=blank();const draft=pendingOrders(week);if(draft)Object.assign(st,JSON.parse(draft));}save();paintWeeks();updateSupplierFields();render();weekMsg("Semana de "+weekLabel(week)+".");if(serverRole)await loadOnline();}
+async function initOnline(){paintWeeks();weekMsg("Semana de "+weekLabel(week)+". Contagem salva neste aparelho.");try{const data=await online("/api/semanas");serverRole=data.role;orderAccount=data.orderAccount;cloudWeeks=data.weeks;if(serverRole==="owner"){st=loadWeek(week);updateSupplierFields();render();} $("legacy-recovery").hidden=serverRole!=="owner"||!legacyRaw();paintWeeks();if(serverRole==="buyer"){for(const b of document.querySelectorAll('[data-view="contar"],[data-view="organizar"]'))b.hidden=true;$("week-add").hidden=true;$("handoff-import").closest("label").hidden=true;view="pedidos";if(cloudWeeks.length&&!cloudWeeks.some(w=>w.week===week)){week=cloudWeeks[0].week;paintWeeks()}st=blank();const draft=pendingOrders(week);if(draft)Object.assign(st,JSON.parse(draft));render();}
+ await loadOnline();$("app-nav").removeAttribute("inert");$("app-controls").removeAttribute("inert");$("week").disabled=false;$("week-add").disabled=false;
+ }catch(e){weekMsg("Não consegui verificar o acesso online. Atualize quando a conexão voltar. Os rascunhos deste aparelho ficam guardados.");}}
+const orderTimers=new Map(),orderSends=new Set(),orderMemory=new Map();
+const draftKey=w=>key+"-pedido-pendente-"+encodeURIComponent(orderAccount)+"-"+w;
+function pendingOrders(w){if(!orderAccount)return null;const k=draftKey(w);if(orderMemory.has(k))return orderMemory.get(k);try{return localStorage.getItem(k);}catch{return null;}}
+function scheduleOrders(w,delay=650){if(!orderAccount||!cloudWeeks.some(x=>x.week===w)||!pendingOrders(w))return;
+ clearTimeout(orderTimers.get(w));orderTimers.set(w,setTimeout(async()=>{
+  orderTimers.delete(w);if(orderSends.has(w))return;
+  const k=draftKey(w),snap=pendingOrders(w);if(!snap)return;
+  orderSends.add(w);
+  try{await online(pathFor(w)+"/pedidos",{method:"PUT",headers:{"Content-Type":"application/json"},body:snap,keepalive:snap.length<60000});
+   if(pendingOrders(w)===snap){try{if(localStorage.getItem(k)===snap||orderMemory.has(k))localStorage.removeItem(k);}catch{}orderMemory.delete(k);if(w===week)weekMsg("Pedido guardado na nuvem.");}
+  }catch{if(w===week)weekMsg("Pedido aguardando conexão. Ao reabrir, o app tenta sincronizar novamente.");}
+  finally{orderSends.delete(w);if(pendingOrders(w)&&pendingOrders(w)!==snap)scheduleOrders(w,0);}
+ },delay));}
+function queueOrders(){if(!orderAccount||!cloudWeeks.some(x=>x.week===week))return;
+ const k=draftKey(week),snap=JSON.stringify({orders:st.orders,quotes:st.quotes});
+ try{localStorage.setItem(k,snap);orderMemory.delete(k);weekMsg("Pedido salvo neste aparelho. Sincronizando…");}
+ catch{orderMemory.set(k,snap);weekMsg("O navegador não conseguiu guardar o pedido. Aguarde a confirmação da nuvem antes de fechar.");}
+ scheduleOrders(week);
+}
+window.addEventListener("online",()=>{for(const {week:w} of cloudWeeks)scheduleOrders(w,0)});
+$("legacy-export").onclick=()=>{const raw=legacyRaw();if(raw)download("Backup da contagem antiga.json",JSON.stringify({v:1,...clean(JSON.parse(raw))}),"application/json")};
+$("legacy-copy").onclick=async()=>{if(serverRole!=="owner")return;const w=monday($("legacy-date").value);if(!w){weekMsg("Escolha a data em que a contagem foi feita.");return;}if(!confirm("Recuperar a contagem antiga para "+weekLabel(w)+"? Ela ainda não será publicada."))return;
+ try{recoverLegacy(w);$("legacy-recovery").hidden=true;week=w;++profileEpoch;st=loadWeek(w);save();paintWeeks();updateSupplierFields();render();weekMsg("Contagem antiga recuperada. Confira os números antes de disponibilizar.");}catch(e){weekMsg(e.message);}
+};
+$("week").onchange=e=>chooseWeek(e.target.value);
+$("week-add").onclick=()=>{$("week-choice").hidden=!$("week-choice").hidden;$("week-date").value=week;};
+$("week-date-open").onclick=()=>{const d=monday($("week-date").value);if(d){$("week-choice").hidden=true;chooseWeek(d);}};
+$("week-online").onclick=()=>loadOnline(true);
+$("week-send").onclick=async()=>{
+ if(serverRole!=="owner")return;if(!Object.values(st.counts).some(x=>Object.values(x).some(y=>y.length))){weekMsg("Registre ao menos uma contagem antes de disponibilizar.");return;}
+ const w=week;if(!confirm("Disponibilizar a contagem de "+weekLabel(w)+" para quem tem acesso a este site?"))return;
+ $("week-send").disabled=true;const snap=JSON.stringify({revision:localMeta[w]||0,counts:handoffData()});
+ try{const data=await online(pathFor(w),{method:"PUT",headers:{"Content-Type":"application/json"},body:snap});setMeta(w,data.revision);const row={week:w,revision:data.revision,updated:data.updated};cloudWeeks=[row,...cloudWeeks.filter(x=>x.week!==w)];paintWeeks();weekMsg("Semana disponível no link privado. A cópia local continua salva.");if(w===week)queueOrders();}
+ catch(e){weekMsg(e.message);}finally{$("week-send").disabled=false;}
+};
+if(fail)info("");initOnline();
+
+}).catch(error=>{document.getElementById("week-status").textContent=error.message;});</script></html>
