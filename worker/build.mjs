@@ -13,4 +13,4 @@ export default {async fetch(request,env){
 `;
 writeFileSync('dist/server/index.js',api+'\n'+wrapper);
 copyFileSync('.openai/hosting.json','dist/.openai/hosting.json');
-cpSync('migrations','dist/server/drizzle',{recursive:true});
+cpSync('migrations','dist/.openai/drizzle',{recursive:true});
