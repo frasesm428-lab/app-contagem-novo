@@ -7,38 +7,29 @@
  <link rel="stylesheet" href="./style.css"><script type="module" src="./app.mjs"></script>
 </head>
 <body>
-<header class="mast"><div><p class="eyebrow">OPERAÇÃO · GESTÃO DE INSUMOS</p><h1>Gestor NF-e &amp; Estoque</h1><p>Conferência de fontes, custos e fechamento semanal.</p></div><span class="badge">Prévia local · sem gravação</span></header>
-<nav aria-label="Telas do Gestor" class="nav">
- <button type="button" data-tab="importar" aria-pressed="true">Importar</button><button type="button" data-tab="conferencia" aria-pressed="false">Conferência</button><button type="button" data-tab="cmc" aria-pressed="false">CMC</button><button type="button" data-tab="cmv" aria-pressed="false">CMV</button>
-</nav>
-<main>
- <section id="importar">
-  <div class="intro"><div><p class="eyebrow">01 · RECEBEDOR DE ARQUIVOS</p><h2>Prévia de importação</h2><p>Escolha o período e selecione as fontes abaixo. Nenhum arquivo é enviado à internet. Ao fechar ou limpar a tela, a prévia é descartada.</p></div></div>
-  <fieldset><legend>Período a conferir</legend><div class="fields"><label>Início <input id="inicio" type="date" required></label><label>Fim <input id="fim" type="date" required></label></div></fieldset>
-  <div class="filegrid">
-   <label class="file"><strong>NF-e de entrada (XML)</strong><small>ZIP de XML. Chave fiscal usada para não duplicar notas.</small><input id="xml" type="file" accept=".zip,application/zip"></label>
-   <label class="file"><strong>Lançamentos de entrada</strong><small>Excel com ID da NF, ENTRADA, EMISSÃO e valor bruto.</small><input id="entradas" type="file" accept=".xlsx"></label>
-   <label class="file"><strong>Compras por produto</strong><small>Excel por ID e unidade. Sem data por linha: referência, não fechamento.</small><input id="compras" type="file" accept=".xlsx"></label>
-   <label class="file"><strong>Resumo de vendas</strong><small>Excel consolidado. Única fonte operacional de receita.</small><input id="resumo" type="file" accept=".xlsx"></label>
-   <label class="file"><strong>Detalhe de vendas <span class="muted">(opcional)</span></strong><small>Checagem de códigos. Linhas de subtotal não entram; nunca soma à receita.</small><input id="detalhe" type="file" accept=".xlsx"></label>
-  </div>
-  <fieldset><legend>Período do resumo de vendas</legend><p>O Excel não informa datas por linha. Declare as datas do filtro aplicado na origem; se não souber, deixe em branco.</p><div class="fields"><label>Início informado <input id="vInicio" type="date"></label><label>Fim informado <input id="vFim" type="date"></label></div></fieldset>
-  <div class="actions"><button id="executar" type="button" class="primary">Conferir arquivos</button><button id="limpar" type="button">Limpar prévia</button></div><p id="status" role="status" aria-live="polite"></p>
- </section>
- <section id="conferencia" hidden>
-  <p class="eyebrow">02 · AUDITORIA DE FONTES</p><h2>Conferência</h2><p id="escopo">Nenhuma prévia disponível.</p>
-  <div id="alerts" class="alerts"></div><div id="cards" class="stats"></div>
-  <article class="panel"><h3>Vendas por código e unidade</h3><p>Não some unidades diferentes. Quantidade de vendas é diferente de quantidade de operações.</p><label>Buscar produto ou código <input id="buscar-sku" type="search" placeholder="Produto ou código"></label><div id="resultado-vendas" class="result" aria-live="polite"></div></article>
- </section>
- <section id="cmc" hidden>
-  <p class="eyebrow">03 · CUSTO DE MERCADORIA COMPRADA</p><h2>CMC</h2><p>Visualizações por escopo. O controle bruto de lançamentos não é o CMC apurado.</p>
-  <div class="subnav" aria-label="Escopo CMC"><button data-cmc="geral" type="button" aria-pressed="true">Geral</button><button data-cmc="categoria" type="button" aria-pressed="false">Categoria</button><button data-cmc="setor" type="button" aria-pressed="false">Setor</button></div>
-  <article class="panel"><div class="state">Sem apuração · não fechado</div><h3 id="cmc-titulo">CMC geral</h3><p id="cmc-explica"></p><p id="cmc-bruto"></p></article>
- </section>
- <section id="cmv" hidden>
-  <p class="eyebrow">04 · CUSTO DE MERCADORIA VENDIDA</p><h2>CMV piloto · Refrigerantes</h2>
-  <article class="panel"><div class="state">Sem apuração · não fechado</div><p>Estoque inicial valorizado + entradas líquidas conciliadas − estoque final valorizado, com perdas e ajustes identificados separadamente.</p>
-  <ul class="checklist"><li>Sem estoque inicial por item e unidade.</li><li>Sem estoque final por item e unidade.</li><li>Sem vínculo de NF-e, produto interno e conversões de embalagem conferidos.</li><li>Sem perdas, transferências ou ajustes conciliados.</li></ul><p>Vendas em unidades não substituem contagem física. Esta prévia não inventa margem nem custo.</p></article>
- </section>
-</main><footer>Dados somente no navegador durante a sessão. Não é fechamento contábil ou fiscal.</footer>
+<a class="skip" href="#conteudo">Ir para o conteúdo</a>
+<aside id="menu"><p class="marca"><b>G</b><span>Gestor NF-e &amp; Estoque</span></p>
+<nav aria-label="Telas do Gestor"><button type="button" data-tab="painel" aria-current="page" title="Painel" aria-label="Painel"><b aria-hidden="true">P</b><span>Painel</span></button>
+<p class="grupo">Fluxo da conferência</p><button type="button" data-tab="importar" data-foco="inicio" title="Selecionar período" aria-label="Selecionar período"><b aria-hidden="true">1</b><span>Selecionar período</span></button><button type="button" data-tab="importar" data-foco="xml" title="Carregar arquivos" aria-label="Carregar arquivos"><b aria-hidden="true">2</b><span>Carregar arquivos</span></button><button type="button" data-tab="conferencia" title="Conferir diferenças" aria-label="Conferir diferenças"><b aria-hidden="true">3</b><span>Conferir diferenças</span></button><button type="button" data-tab="fechamento" title="Revisar fechamento" aria-label="Revisar fechamento"><b aria-hidden="true">4</b><span>Revisar fechamento</span></button>
+<p class="grupo">Custos</p><button type="button" data-tab="cmc" title="CMC" aria-label="CMC"><b aria-hidden="true">C</b><span>CMC</span></button><button type="button" data-tab="cmv" title="CMV refrigerantes" aria-label="CMV refrigerantes"><b aria-hidden="true">V</b><span>CMV refrigerantes</span></button></nav>
+<p class="nota">Prévia local. Nada é gravado nem enviado.</p></aside>
+<div class="app">
+<header class="topo"><button id="alternar" type="button" aria-controls="menu" aria-expanded="true">Menu</button><div><small>Período</small><strong id="topo-periodo">Não selecionado</strong></div><div><small>Conferência</small><strong id="topo-estado" class="tag">Não iniciada</strong></div></header>
+<main id="conteudo" tabindex="-1">
+<section id="painel"><h1>Painel</h1><div class="proximo"><div><small>Próximo passo</small><p id="passo"></p></div><button id="proximo" type="button" class="primary"></button></div><h2>Pede ação</h2><ul id="pendencias" class="lista"></ul></section>
+<section id="importar" hidden><h1>Período e arquivos</h1>
+<fieldset><legend>1. Período a conferir</legend><div class="fields"><label>Início <input id="inicio" type="date" required></label><label>Fim <input id="fim" type="date" required></label></div></fieldset>
+<fieldset><legend>2. Compras e entradas</legend><div class="file"><label for="xml"><strong>NF-e XML (ZIP)</strong><small>A chave fiscal evita contar a mesma nota duas vezes.</small></label><input id="xml" type="file" accept=".zip,application/zip"><p id="res-xml" class="res">Não carregado</p></div><div class="file"><label for="entradas"><strong>Relatório de entrada</strong><small>Excel com ID da NF, ENTRADA, EMISSÃO e valor bruto. Lido pela data de entrada.</small></label><input id="entradas" type="file" accept=".xlsx"><p id="res-entradas" class="res">Não carregado</p></div><div class="file"><label for="compras"><strong>Compras por produto</strong><small>Excel por ID e unidade. Sem data por linha: só referência.</small></label><input id="compras" type="file" accept=".xlsx"><p id="res-compras" class="res">Não carregado</p></div></fieldset>
+<fieldset><legend>Vendas</legend><div class="file"><label for="resumo"><strong>Resumo de vendas</strong><small>Fonte da receita.</small></label><input id="resumo" type="file" accept=".xlsx"><p id="res-resumo" class="res">Não carregado</p></div><div class="file"><label for="detalhe"><strong>Detalhe de vendas (opcional)</strong><small>Só auditoria de códigos. Nunca soma à receita.</small></label><input id="detalhe" type="file" accept=".xlsx"><p id="res-detalhe" class="res">Não carregado</p></div>
+<p>Período do filtro usado no resumo. O Excel não traz data por linha; se não souber, deixe em branco.</p><div class="fields"><label>Início informado <input id="vInicio" type="date"></label><label>Fim informado <input id="vFim" type="date"></label></div></fieldset>
+<p id="status" role="status" aria-live="polite"></p><div class="actions"><button id="executar" type="button" class="primary">Conferir arquivos</button><button id="limpar" type="button">Limpar prévia</button></div></section>
+<section id="conferencia" hidden><h1>Diferenças e leitura</h1><p id="escopo"></p>
+<div class="filtros"><div class="subnav" aria-label="Tabela exibida"><button type="button" data-visao="fontes" aria-pressed="true">Fontes</button><button type="button" data-visao="vendas" aria-pressed="false">Vendas</button><button type="button" data-visao="compras" aria-pressed="false">Compras por produto</button><button type="button" data-visao="entradas" aria-pressed="false">Entradas</button><button type="button" data-visao="xml" aria-pressed="false">NF-e XML</button></div><label>Buscar <input id="buscar-sku" type="search" placeholder="Produto, código ou chave"></label></div>
+<div id="resultado-vendas" aria-live="polite"></div><h2>Totais por fonte e avisos</h2><div id="alerts"></div></section>
+<section id="fechamento" hidden><h1>Revisar fechamento</h1><p class="estado">Fechamento não gerado</p><ul id="requisitos" class="lista"></ul></section>
+<section id="cmc" hidden><h1>CMC</h1><p>Custo de mercadoria comprada. O total bruto de notas ou lançamentos não é CMC.</p><div class="subnav" aria-label="Escopo CMC"><button data-cmc="geral" type="button" aria-pressed="true">Geral</button><button data-cmc="categoria" type="button" aria-pressed="false">Por categoria</button><button data-cmc="setor" type="button" aria-pressed="false">Por setor</button></div>
+<div class="painel"><h2 id="cmc-titulo"></h2><p class="valor">Não apurado</p><p id="cmc-explica"></p><p id="cmc-bruto"></p></div></section>
+<section id="cmv" hidden><h1>CMV piloto de refrigerantes</h1><div class="painel"><p class="valor">Não apurado</p><p>Estoque inicial valorizado + entradas líquidas conciliadas − estoque final valorizado. Perdas e ajustes identificados à parte.</p><ul class="lista"><li>Falta contagem inicial por item e unidade.</li><li>Falta contagem final por item e unidade.</li><li>Falta vínculo entre NF-e e produto interno.</li><li>Falta conversão de unidade e embalagem.</li><li>Faltam perdas, transferências e ajustes conciliados.</li></ul><p>Vendas não substituem contagem física.</p></div></section>
+</main><footer>Dados só na memória do navegador. Não é fechamento contábil ou fiscal.</footer></div>
+<dialog id="ficha" aria-labelledby="ficha-titulo"><button id="fechar" type="button">Fechar</button><h2 id="ficha-titulo"></h2><dl id="ficha-dados"></dl></dialog>
 </body></html>
