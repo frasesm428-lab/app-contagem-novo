@@ -8,7 +8,7 @@
   <div class="tools"><button id="week-add" disabled>Outra semana</button><button id="week-online" hidden>Copiar link da contagem</button><button class="primary" id="week-send" hidden>Copiar link desta semana</button></div>
   <div id="week-choice" hidden><label>Escolha uma data da semana<input id="week-date" type="date"></label><button id="week-date-open">Abrir semana</button></div>
   <div id="legacy-recovery" hidden><p>Há uma contagem antiga neste aparelho, sem data. Escolha a semana à qual ela pertence. O original fica guardado.</p><label>Data da contagem antiga<input id="legacy-date" type="date"></label><div class="tools"><button id="legacy-copy">Recuperar nesta semana</button><button id="legacy-export">Baixar backup antigo</button></div></div>
-  <p class="muted" id="week-status" role="status"></p>
+  <div id="shared-sync" class="tools" hidden><button id="shared-refresh">Atualizar agora</button><button id="shared-share">Copiar link da equipe</button></div><p class="muted" id="week-status" role="status"></p><div id="shared-conflicts" hidden></div>
   <textarea id="week-link" rows="3" aria-label="Link da semana" readonly hidden></textarea>
 </section><div class="controls" id="app-controls" inert><div id="sectors" class="chips"></div><div class="filter"><input id="search" aria-label="Buscar produto" type="search"><select id="group" aria-label="Lista de origem"><option value="todos">Todas as listas</option></select></div><label id="pending-control"><input id="pending" type="checkbox">Só pendentes</label><div id="suppliers" hidden><details><summary>Fornecedores por foto</summary><div id="supplier-list"></div></details></div>
 <div id="export" hidden><div class="tools"><button id="csv">CSV por setor</button><button id="total-csv">CSV dos totais</button><button id="handoff-export">Passar contagem para o PC</button><button id="backup">Baixar backup</button><label>Restaurar backup <input type="file" id="restore" accept=".json,application/json"></label></div><p class="muted">Guarde um backup antes de mudar de navegador ou aparelho.</p></div>
@@ -42,7 +42,7 @@ function recoverLegacy(w){const raw=legacyRaw();if(!raw||monday(w)!==w)throw Err
  localStorage.setItem(storageKey(w),JSON.stringify(clean(JSON.parse(raw))));localStorage.setItem(marker,w);
 }
 try{const previous=localStorage.getItem(key+"-semana-ativa");if(previous&&monday(previous)===previous)week=previous;}catch{fail=true}
-function save(){if(serverRole==="buyer"){try{localStorage.setItem(buyKey(week),JSON.stringify({orders:st.orders,quotes:st.quotes}));return true}catch{weekMsg("Não consegui salvar neste aparelho. Copie a cotação antes de fechar.");return false;}}try{localStorage.setItem(storageKey(week),JSON.stringify(st));localStorage.setItem(key+"-semana-ativa",week);return true}catch{fail=true;status.textContent="O navegador não conseguiu salvar neste aparelho. Baixe o backup antes de fechar.";return false}}
+function save(){if(serverRole==="team")return sharedSave();if(serverRole==="buyer"){try{localStorage.setItem(buyKey(week),JSON.stringify({orders:st.orders,quotes:st.quotes}));return true}catch{weekMsg("Não consegui salvar neste aparelho. Copie a cotação antes de fechar.");return false;}}try{localStorage.setItem(storageKey(week),JSON.stringify(st));localStorage.setItem(key+"-semana-ativa",week);return true}catch{fail=true;status.textContent="O navegador não conseguiu salvar neste aparelho. Baixe o backup antes de fechar.";return false}}
 const areaOf=x=>st.alloc[x.id]??x.areas;
 const entries=(x,a)=>st.counts[x.id]?.[a]||[];
 const allEntries=x=>areaOf(x).flatMap(a=>entries(x,a));
@@ -206,10 +206,10 @@ const weekMsg=s=>$("week-status").textContent=s;
 const buyKey=w=>key+"-compras-local-"+w;
 function weekLabel(w){const d=new Date(w+"T12:00:00Z"),end=new Date(+d+6*86400000),fmt=new Intl.DateTimeFormat("pt-BR",{timeZone:"UTC",day:"2-digit",month:"2-digit",year:"numeric"});return fmt.format(d)+" a "+fmt.format(end);}
 function knownLocal(){const list=new Set();try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)||"";if(k.startsWith(storageKey(""))){const w=k.slice(storageKey("").length);if(monday(w)===w)list.add(w);}}}catch{}return list;}
-function paintWeeks(){const choices=new Set(serverRole==="buyer"?[week]:[week,todayWeek,...knownLocal()]);$("week").replaceChildren();for(const w of [...choices].sort().reverse()){const opt=el("option",weekLabel(w));opt.value=w;$("week").append(opt)}$("week").value=week;$("week").disabled=serverRole==="buyer";$("week-add").hidden=serverRole==="buyer";$("week-send").hidden=serverRole!=="owner";$("week-online").hidden=serverRole!=="buyer";}
+function paintWeeks(){const choices=new Set(serverRole==="buyer"?[week]:[week,todayWeek,...(serverRole==="team"?sharedWeeks:knownLocal())]);$("week").replaceChildren();for(const w of [...choices].sort().reverse()){const opt=el("option",weekLabel(w));opt.value=w;$("week").append(opt)}$("week").value=week;$("week").disabled=serverRole==="buyer";$("week-add").hidden=serverRole==="buyer";$("week-send").hidden=serverRole!=="owner";$("week-online").hidden=serverRole!=="buyer";}
 function updateSupplierFields(){for(let i=0;i<groups.length;i++)$("supplier-list").querySelectorAll("input")[i].value=st.sup[i]||"";}
-function chooseWeek(w){if(monday(w)!==w||serverRole!=="owner")return;const suppliers=st.sup;save();week=w;st=loadWeek(week,suppliers);save();paintWeeks();updateSupplierFields();render();$("week-link").hidden=true;weekMsg("Semana de "+weekLabel(week)+". Salva neste aparelho.");}
-function queueOrders(){if(serverRole==="buyer")weekMsg("Pedido guardado neste aparelho. Copie a cotação para enviar.");}
+function chooseWeek(w){if(serverRole==="team"){if(monday(w)===w)enterShared(w);return;}if(monday(w)!==w||serverRole!=="owner")return;const suppliers=st.sup;save();week=w;st=loadWeek(week,suppliers);save();paintWeeks();updateSupplierFields();render();$("week-link").hidden=true;weekMsg("Semana de "+weekLabel(week)+". Salva neste aparelho.");}
+function queueOrders(){if(serverRole==="team")return;if(serverRole==="buyer")weekMsg("Pedido guardado neste aparelho. Copie a cotação para enviar.");}
 const base64=bytes=>{let bytestring="";for(const v of bytes)bytestring+=String.fromCharCode(v);return btoa(bytestring).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");};
 function unbase(text){if(!/^[A-Za-z0-9_-]+$/.test(text)||text.length>24000)throw Error("O link da contagem está incompleto.");return Uint8Array.from(atob(text.replaceAll("-","+").replaceAll("_","/")),c=>c.charCodeAt(0));}
 async function unzip(bytes){
@@ -242,14 +242,141 @@ async function putLink(url){
  try{await navigator.clipboard.writeText(url);weekMsg("Link copiado. Envie à pessoa que vai montar os pedidos.");}
  catch{field.focus();field.select();weekMsg("Copie o link acima e envie à pessoa que vai montar os pedidos.");}
 }
+
+const sharedEndpoint="https://script.google.com/macros/s/AKfycbwWNkdEGd-uguG9breK7Mj6r-MsIGEqc2lnrytdoOFSnm7cfoXhumgSLvsFhYMc9aaK/exec";
+const sharedCode=new URLSearchParams(location.hash.slice(1)).get("equipe");
+let syncCtx=null,sharedWeeks=[],sharedPendingPaint=false;
+const val=(o,k)=>Object.hasOwn(o,k)?o[k]:null;
+function equalSync(a,b){
+ if(a===b)return true;
+ if(!a||!b||typeof a!=="object"||typeof b!=="object"||Array.isArray(a)!==Array.isArray(b))return false;
+ const k=Object.keys(a);return k.length===Object.keys(b).length&&k.every(x=>Object.hasOwn(b,x)&&equalSync(a[x],b[x]));
+}
+function records(s){
+ const r=Object.create(null);
+ for(const [i,a] of Object.entries(s.alloc))r["alloc/"+i]=a;
+ for(const [i,o] of Object.entries(s.counts))for(const [a,p] of Object.entries(o))if(p.length)r["counts/"+i+"/"+a]=p;
+ for(const [k,o] of Object.entries(s.orders))for(const [i,v] of Object.entries(o))r["orders/"+k+"/"+i]=v;
+ for(const [k,v] of Object.entries(s.quotes))r["quotes/"+k]=v;
+ for(const [i,v] of Object.entries(s.sup))if(v!==(groups[i]?.defaultSupplier||""))r["sup/"+i]=v;
+ return r;
+}
+function recordState(r){
+ const s=blank();
+ for(const [k,v] of Object.entries(r)){
+  const [t,a,b]=k.split("/");
+  if(t==="alloc"&&Object.hasOwn(byId,a))s.alloc[a]=v;
+  if(t==="counts"&&Object.hasOwn(byId,a)&&Object.hasOwn(areas,b))(s.counts[a]??={})[b]=v;
+  if(t==="sup"&&/^[0-7]$/.test(a))s.sup[a]=v;
+  if(t==="orders"&&/^[0-7]:(?:[0-3]|unico)$/.test(a)&&Object.hasOwn(byId,b))(s.orders[a]??={})[b]=v;
+  if(t==="quotes"&&/^[0-7]:(?:[0-3]|unico)$/.test(a))s.quotes[a]=v;
+ }
+ return clean(s);
+}
+function editsFor(a,b){
+ return [...new Set([...Object.keys(a),...Object.keys(b)])].flatMap(key=>{
+  const before=val(a,key),after=val(b,key);return equalSync(before,after)?[]:[{key,before,after}];
+ });
+}
+const sharedCopy=x=>JSON.parse(JSON.stringify(x));
+const sharedCache=w=>"contagem-equipe-v1-"+sharedCode.slice(0,20)+"-"+w;
+function writeShared(c){
+ try{localStorage.setItem(sharedCache(c.week),JSON.stringify({base:c.base,draft:c.draft,conflicts:c.conflicts}));return true;}
+ catch{weekMsg("Não foi possível guardar o rascunho neste navegador. Mantenha a página aberta até confirmar a sincronização.");return false;}
+}
+function sharedSave(){
+ const c=syncCtx;if(!c?.ready)return false;
+ c.draft=sharedCopy(records(st));
+ for(const k of Object.keys(c.conflicts))if(equalSync(val(c.base,k),val(c.draft,k)))delete c.conflicts[k];
+ const ok=writeShared(c);
+ clearTimeout(c.timer);c.timer=setTimeout(()=>syncShared(c,true),850);
+ setTimeout(()=>{if(c===syncCtx&&editsFor(c.base,c.draft).length)$("autosave").textContent="Alterações aguardando a planilha";},0);
+ return ok;
+}
+function displayShared(){
+ if(!syncCtx?.ready)return;
+ st=recordState(syncCtx.draft);paintWeeks();updateSupplierFields();render();sharedPendingPaint=false;
+}
+const editingShared=()=>document.querySelector("dialog[open]")||document.activeElement?.matches("input,textarea,select");
+function renderConflicts(c){
+ const box=$("shared-conflicts");box.replaceChildren();const keys=Object.keys(c.conflicts);box.hidden=!keys.length;
+ for(const k of keys){
+  const p=k.split("/"),x=byId[p[0]==="orders"?p[2]:p[1]],r=el("div",undefined,"item");
+  const describe=v=>v===null?"em branco":Array.isArray(v)?v.map(y=>typeof y==="string"?(areas[y]||y):y.q+" "+y.u).join(" + "):v.q!==undefined?(v.q? v.q+" "+v.u:"em branco"):v.name||String(v);
+  r.append(el("strong",(x?.name||"Ficha")+ (p[0]==="counts"?" · "+areas[p[2]]:p[0]==="orders"?" · "+stockOption(p[1]).label:"")),el("p","Na planilha: "+describe(val(c.base,k))+" · Neste aparelho: "+describe(val(c.draft,k)),"muted"));
+  r.append(button("Usar da planilha",()=>resolveShared(c,k,false)),button("Usar deste aparelho",()=>resolveShared(c,k,true),"primary"));box.append(r);
+ }
+}
+function resolveShared(c,k,keep){
+ if(c!==syncCtx)return;
+ if(!keep){if(val(c.base,k)===null)delete c.draft[k];else c.draft[k]=sharedCopy(c.base[k]);}
+ delete c.conflicts[k];writeShared(c);displayShared();renderConflicts(c);syncShared(c,true);
+}
+async function syncShared(c,force=false){
+ if(!c||c.inflight||(!force&&(document.hidden||editingShared())))return;
+ c.inflight=true;
+ const sent=editsFor(c.base,c.draft).filter(e=>!Object.hasOwn(c.conflicts,e.key));
+ try{
+  const res=await fetch(sharedEndpoint,{method:"POST",credentials:"omit",redirect:"follow",cache:"no-store",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({key:sharedCode,week:c.week,edits:sent}),signal:AbortSignal.timeout(18000)});
+  if(!res.ok)throw Error("network");const data=await res.json();
+  if(!data.ok)throw Error(data.error==="access"?"access":"network");
+  if(data.week!==c.week||!data.state||!Array.isArray(data.conflicts)||!Array.isArray(data.weeks))throw Error("network");
+  const before=c.draft, next=sharedCopy(data.state),conflicts=Object.create(null);
+  const sentValues=new Map(sent.map(e=>[e.key,e.after])), denied=new Set(data.conflicts.map(v=>v.key));
+  for(const e of editsFor(c.base,c.draft)){
+   const server=val(data.state,e.key);if(equalSync(e.after,server))continue;
+   if(e.after===null)delete next[e.key];else next[e.key]=e.after;
+   if(denied.has(e.key)||Object.hasOwn(c.conflicts,e.key)||(!equalSync(e.before,server)&&!(sentValues.has(e.key)&&equalSync(sentValues.get(e.key),server))))conflicts[e.key]=true;
+  }
+  c.base=data.state;c.draft=next;c.conflicts=conflicts;c.ready=true;writeShared(c);
+  if(c!==syncCtx)return;
+  sharedWeeks=data.weeks.filter(w=>monday(w)===w);paintWeeks();renderConflicts(c);
+  if(!c.visible||!equalSync(before,next)||sharedPendingPaint){
+   if(c.visible&&editingShared())sharedPendingPaint=true;else displayShared();
+  }
+  c.visible=true;
+  $("app-nav").removeAttribute("inert");$("app-controls").removeAttribute("inert");$("list").removeAttribute("inert");$("order-panel").removeAttribute("inert");$("week-add").disabled=false;
+  const unresolved=Object.keys(conflicts).length,pending=editsFor(c.base,c.draft).length;
+  weekMsg(unresolved?"Edições em conflito. Escolha a quantidade certa abaixo.":pending?"Enviando alterações…":"Semana de "+weekLabel(c.week)+" · sincronizada com a planilha.");
+  $("autosave").textContent=unresolved?"Confira os conflitos acima":pending?"Alterações aguardando a planilha":"Salvo na planilha da equipe";
+  if(pending&&!unresolved){clearTimeout(c.timer);c.timer=setTimeout(()=>syncShared(c,true),900);}
+ }catch(e){
+  if(c!==syncCtx)return;
+  if(e.message==="access"){c.ready=false;for(const id of ["app-nav","app-controls","list","order-panel"])$(id).setAttribute("inert","");weekMsg("Este link não dá acesso à equipe. Peça o link completo ao responsável.");}
+  else weekMsg(c.ready?"Sem sincronizar agora. As alterações aguardam conexão; não estão na planilha ainda.":"Não consegui abrir a planilha. Toque em Atualizar para tentar novamente.");
+  $("autosave").textContent="Ainda não confirmado na planilha";
+ }finally{c.inflight=false;}
+}
+async function enterShared(w){
+ const old=syncCtx;
+ if(old){if(old.inflight||editsFor(old.base,old.draft).length){paintWeeks();weekMsg("Aguarde a sincronização ou resolva os conflitos antes de trocar de semana.");return;}clearTimeout(old.timer);}
+ week=w;st=blank();sharedPendingPaint=false;
+ let cache=null;try{cache=JSON.parse(localStorage.getItem(sharedCache(w))||"null");}catch{}
+ syncCtx={week:w,base:cache?.base||{},draft:cache?.draft||{},conflicts:cache?.conflicts||{},ready:false,visible:false,inflight:false};
+ for(const id of ["app-nav","app-controls","list","order-panel"])$(id).setAttribute("inert","");
+ $("list").replaceChildren();$("order-panel").hidden=true;paintWeeks();weekMsg("Abrindo a contagem compartilhada…");await syncShared(syncCtx,true);
+}
+async function startTeam(){
+ serverRole="team";$("shared-sync").hidden=false;
+ $("legacy-recovery").hidden=true;$("handoff-export").hidden=true;$("restore").closest("label").hidden=true;$("handoff-import").closest(".order-head").hidden=true;
+ if(!/^[a-f0-9]{64}$/.test(sharedCode)){weekMsg("Link incompleto. Peça o endereço da equipe.");return;}
+ $("shared-refresh").onclick=()=>syncShared(syncCtx,true);
+ $("shared-share").onclick=async()=>{const field=$("week-link");try{await navigator.clipboard.writeText(location.href);weekMsg("Link da equipe copiado. Envie apenas a quem pode editar.");}catch{field.hidden=false;field.value=location.href;field.select();}};
+ await enterShared(todayWeek);
+ setInterval(()=>syncShared(syncCtx),14000);
+ addEventListener("online",()=>syncShared(syncCtx,true));document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncShared(syncCtx)});
+ document.addEventListener("focusout",()=>setTimeout(()=>{if(sharedPendingPaint&&!editingShared())displayShared()},70));
+}
+
 async function start(){
+ if(sharedCode!==null)return startTeam();
  const code=new URLSearchParams(location.hash.slice(1)).get("semana");
  if(code!==null){
   serverRole="buyer";
   try{const data=await decodeLink(code);week=data.week;st=clean(data);const raw=localStorage.getItem(buyKey(week));if(raw){const draft=clean({...st,...JSON.parse(raw)});st.orders=draft.orders;st.quotes=draft.quotes;}for(const b of document.querySelectorAll('[data-view="contar"],[data-view="organizar"]'))b.hidden=true;$("handoff-import").closest("label").hidden=true;$("restore").closest("label").hidden=true;view="pedidos";weekMsg("Semana de "+weekLabel(week)+". Contagem recebida pelo link. Pedidos ficam neste aparelho.");}
   catch(e){weekMsg("Não consegui abrir esta contagem. Peça que enviem o link completo novamente.");return;}
  }else{
-  st=loadWeek(week);$("legacy-recovery").hidden=!legacyRaw();weekMsg("Semana de "+weekLabel(week)+". Contagem salva neste aparelho.");
+  st=loadWeek(week);$("legacy-recovery").hidden=!legacyRaw();weekMsg("Semana de "+weekLabel(week)+". Modo local, sem sincronização. Para contar em equipe, abra o link privado da equipe.");
  }
  paintWeeks();updateSupplierFields();render();$("app-nav").removeAttribute("inert");$("app-controls").removeAttribute("inert");$("week-add").disabled=false;
 }
